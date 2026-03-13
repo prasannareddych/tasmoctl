@@ -1,0 +1,50 @@
+services:
+  tasmota-coordinator:
+    build: .
+    image: tasmota-coordinator:latest
+    container_name: tasmota-coordinator
+    restart: unless-stopped
+
+    ports:
+      - "8080:8080"
+
+    volumes:
+      # Persist the SQLite database across container restarts/updates
+      - tasmota-data:/data
+
+    environment:
+      # ── Core settings ───────────────────────────────────────────────────────
+      DB_PATH: /data/schedules.db
+      LISTEN_HOST: "0.0.0.0"
+      LISTEN_PORT: "8080"
+
+      # How often (seconds) to check and enforce device states
+      POLL_INTERVAL: "30"
+
+      # Logging verbosity: DEBUG | INFO | WARNING | ERROR
+      LOG_LEVEL: INFO
+
+      # Timezone — important for schedule windows to match local time
+      TZ: Asia/Kolkata   # ← change to your timezone
+
+    # Allow the coordinator to reach devices on the local LAN.
+    # Use "host" mode if devices are on a VLAN unreachable via bridge NAT,
+    # or leave as bridge (default) if everything is on the same subnet.
+    network_mode: host   # comment out and uncomment below for bridge mode
+    # networks:
+    #   - coordinator-net
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  tasmota-data:
+    driver: local
+
+# Uncomment if using bridge networking instead of host mode:
+# networks:
+#   coordinator-net:
+#     driver: bridge
