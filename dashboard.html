@@ -1,0 +1,1187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tasmota Coordinator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@300;400;500;600;700&family=Barlow:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+/* ── CSS Variables ─────────────────────────────────────── */
+:root {
+  --bg:       #0d0f0e;
+  --bg2:      #141716;
+  --bg3:      #1b1f1d;
+  --border:   #2a2f2d;
+  --border2:  #3a403d;
+  --text:     #c8d4ce;
+  --text2:    #7a8f87;
+  --text3:    #4a5c55;
+  --accent:   #3dffa0;
+  --accent2:  #00cc77;
+  --warn:     #ffaa33;
+  --danger:   #ff4455;
+  --off-col:  #ff6644;
+  --on-col:   #3dffa0;
+  --mono:     'Share Tech Mono', monospace;
+  --display:  'Barlow Condensed', sans-serif;
+  --body:     'Barlow', sans-serif;
+  --radius:   3px;
+  --shadow:   0 2px 12px rgba(0,0,0,0.5);
+}
+
+/* ── Reset ─────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 14px; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--body);
+  font-weight: 400;
+  line-height: 1.5;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── Scanline overlay ──────────────────────────────────── */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0,0,0,0.08) 2px,
+    rgba(0,0,0,0.08) 4px
+  );
+  pointer-events: none;
+  z-index: 9999;
+}
+
+/* ── Header ────────────────────────────────────────────── */
+header {
+  border-bottom: 1px solid var(--border);
+  background: var(--bg2);
+  padding: 0 2rem;
+  display: flex;
+  align-items: stretch;
+  gap: 2rem;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+.header-brand {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 0;
+  border-right: 1px solid var(--border);
+  padding-right: 2rem;
+}
+.header-brand .logo-mark {
+  width: 36px; height: 36px;
+  border: 2px solid var(--accent);
+  display: grid;
+  place-items: center;
+  font-family: var(--mono);
+  font-size: 16px;
+  color: var(--accent);
+  text-shadow: 0 0 8px var(--accent);
+  animation: pulse-border 3s ease-in-out infinite;
+}
+@keyframes pulse-border {
+  0%,100% { box-shadow: 0 0 0 0 rgba(61,255,160,0); }
+  50%      { box-shadow: 0 0 0 4px rgba(61,255,160,0.15); }
+}
+.header-brand h1 {
+  font-family: var(--display);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--text);
+}
+.header-brand .subtitle {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text3);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin-top: 1px;
+}
+nav {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  flex: 1;
+}
+.nav-tab {
+  font-family: var(--display);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--text3);
+  padding: 0 1.5rem;
+  cursor: pointer;
+  border: none;
+  background: none;
+  border-bottom: 2px solid transparent;
+  transition: all 0.15s;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.nav-tab:hover { color: var(--text); }
+.nav-tab.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+.header-time {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  padding: 0 0 0 2rem;
+  border-left: 1px solid var(--border);
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+}
+.clock {
+  font-family: var(--mono);
+  font-size: 18px;
+  color: var(--accent);
+  letter-spacing: 2px;
+  text-shadow: 0 0 12px rgba(61,255,160,0.4);
+}
+.clock-date {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text3);
+  letter-spacing: 1px;
+}
+
+/* ── Status Bar ────────────────────────────────────────── */
+.status-bar {
+  background: var(--bg2);
+  border-bottom: 1px solid var(--border);
+  padding: 0.5rem 2rem;
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text3);
+}
+.status-pill {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.status-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--text3);
+}
+.status-dot.ok  { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+.status-dot.warn { background: var(--warn); box-shadow: 0 0 6px var(--warn); }
+.status-dot.err { background: var(--danger); }
+
+/* ── Layout ────────────────────────────────────────────── */
+main {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 2rem;
+}
+.page { display: none; }
+.page.active { display: block; }
+
+/* ── Section headers ───────────────────────────────────── */
+.section-header {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+.section-title {
+  font-family: var(--display);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--text);
+}
+.section-title .accent { color: var(--accent); }
+.section-count {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text3);
+}
+.section-actions { margin-left: auto; }
+
+/* ── Cards / Panels ────────────────────────────────────── */
+.card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.5rem;
+  margin-bottom: 1rem;
+}
+.card-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+/* ── Device Card ───────────────────────────────────────── */
+.device-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+  gap: 1rem;
+}
+.device-card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  transition: border-color 0.2s;
+}
+.device-card:hover { border-color: var(--border2); }
+.device-card.state-on  { border-top: 2px solid var(--on-col); }
+.device-card.state-off { border-top: 2px solid var(--off-col); }
+.device-card.state-unknown { border-top: 2px solid var(--text3); }
+
+.device-head {
+  padding: 1rem 1.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  background: var(--bg3);
+}
+.device-state-badge {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  padding: 2px 8px;
+  border-radius: 2px;
+  min-width: 48px;
+  text-align: center;
+}
+.badge-on   { background: rgba(61,255,160,0.12); color: var(--on-col);  border: 1px solid rgba(61,255,160,0.3); }
+.badge-off  { background: rgba(255,100,68,0.12);  color: var(--off-col); border: 1px solid rgba(255,100,68,0.3); }
+.badge-unknown { background: rgba(255,255,255,0.04); color: var(--text3); border: 1px solid var(--border); }
+
+.device-name {
+  font-family: var(--display);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  color: var(--text);
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.device-ip {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text3);
+}
+.device-body {
+  padding: 1rem 1.25rem;
+}
+.schedule-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+.schedule-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.5rem 0.75rem;
+  font-size: 13px;
+}
+.schedule-row.disabled {
+  opacity: 0.45;
+}
+.sched-time {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--accent);
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+.sched-arrow {
+  color: var(--text3);
+  font-size: 11px;
+}
+.sched-target {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+.target-on  { color: var(--on-col); }
+.target-off { color: var(--off-col); }
+.sched-label {
+  color: var(--text2);
+  font-size: 12px;
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sched-window {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text3);
+  white-space: nowrap;
+}
+
+/* Window bar */
+.window-bar-wrap {
+  height: 4px;
+  background: var(--bg3);
+  border-radius: 2px;
+  overflow: hidden;
+  margin-bottom: 0.75rem;
+  border: 1px solid var(--border);
+}
+.window-bar {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent2), var(--accent));
+  border-radius: 2px;
+  transition: width 0.3s;
+}
+
+.device-footer {
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid var(--border);
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+/* ── Buttons ────────────────────────────────────────────── */
+.btn {
+  font-family: var(--display);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  padding: 7px 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border2);
+  background: var(--bg3);
+  color: var(--text2);
+  cursor: pointer;
+  transition: all 0.15s;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.btn:hover { border-color: var(--accent); color: var(--accent); background: rgba(61,255,160,0.05); }
+.btn:active { transform: scale(0.98); }
+.btn-primary {
+  background: rgba(61,255,160,0.1);
+  border-color: var(--accent2);
+  color: var(--accent);
+}
+.btn-primary:hover { background: rgba(61,255,160,0.2); }
+.btn-danger {
+  border-color: transparent;
+  color: var(--text3);
+}
+.btn-danger:hover { border-color: var(--danger); color: var(--danger); background: rgba(255,68,85,0.08); }
+.btn-sm { padding: 4px 10px; font-size: 11px; }
+.btn-icon {
+  padding: 6px;
+  border-radius: var(--radius);
+  border: 1px solid transparent;
+  background: none;
+  color: var(--text3);
+  cursor: pointer;
+  transition: all 0.15s;
+  display: inline-flex;
+}
+.btn-icon:hover { color: var(--text); background: var(--bg3); border-color: var(--border); }
+
+/* ── Toggle Switch ─────────────────────────────────────── */
+.toggle {
+  position: relative;
+  width: 36px; height: 20px;
+  flex-shrink: 0;
+}
+.toggle input { opacity: 0; width: 0; height: 0; }
+.toggle-slider {
+  position: absolute;
+  inset: 0;
+  background: var(--bg);
+  border: 1px solid var(--border2);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.toggle-slider::before {
+  content: '';
+  position: absolute;
+  width: 14px; height: 14px;
+  left: 2px; top: 2px;
+  border-radius: 50%;
+  background: var(--text3);
+  transition: all 0.2s;
+}
+.toggle input:checked + .toggle-slider {
+  background: rgba(61,255,160,0.12);
+  border-color: var(--accent2);
+}
+.toggle input:checked + .toggle-slider::before {
+  transform: translateX(16px);
+  background: var(--accent);
+  box-shadow: 0 0 6px rgba(61,255,160,0.5);
+}
+
+/* ── Forms ─────────────────────────────────────────────── */
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 1rem;
+}
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.form-group.span2 { grid-column: span 2; }
+label {
+  font-family: var(--display);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--text3);
+}
+input, select {
+  font-family: var(--mono);
+  font-size: 13px;
+  background: var(--bg);
+  border: 1px solid var(--border2);
+  border-radius: var(--radius);
+  color: var(--text);
+  padding: 8px 10px;
+  outline: none;
+  transition: border-color 0.15s;
+  width: 100%;
+}
+input:focus, select:focus { border-color: var(--accent2); }
+input::placeholder { color: var(--text3); }
+select option { background: var(--bg2); }
+
+/* ── Modal ─────────────────────────────────────────────── */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.75);
+  z-index: 1000;
+  display: none;
+  place-items: center;
+  backdrop-filter: blur(2px);
+}
+.modal-overlay.open { display: grid; animation: fade-in 0.15s ease; }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+.modal {
+  background: var(--bg2);
+  border: 1px solid var(--border2);
+  border-radius: 4px;
+  padding: 2rem;
+  width: 480px;
+  max-width: 95vw;
+  animation: slide-up 0.15s ease;
+}
+@keyframes slide-up { from { transform: translateY(10px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+.modal-title {
+  font-family: var(--display);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--text);
+  margin-bottom: 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.modal-title .accent { color: var(--accent); }
+.modal-footer {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: flex-end;
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+/* ── Log Table ─────────────────────────────────────────── */
+.log-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.log-table th {
+  font-family: var(--display);
+  font-size: 11px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--text3);
+  font-weight: 600;
+  text-align: left;
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.log-table td {
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid rgba(255,255,255,0.03);
+  color: var(--text2);
+  white-space: nowrap;
+}
+.log-table tr:hover td { background: rgba(255,255,255,0.02); }
+.log-result-ok   { color: var(--accent); }
+.log-result-fail { color: var(--danger); }
+.log-result-warn { color: var(--warn); }
+
+/* ── Empty states ─────────────────────────────────────── */
+.empty-state {
+  text-align: center;
+  padding: 4rem 2rem;
+  color: var(--text3);
+  font-family: var(--mono);
+  font-size: 13px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+}
+.empty-state .big { font-size: 32px; margin-bottom: 1rem; }
+
+/* ── Alerts ────────────────────────────────────────────── */
+.alert {
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius);
+  margin-bottom: 1rem;
+  border-left: 3px solid;
+  animation: fade-in 0.2s;
+}
+.alert-success { background: rgba(61,255,160,0.06); border-color: var(--accent); color: var(--accent); }
+.alert-error   { background: rgba(255,68,85,0.08);  border-color: var(--danger); color: var(--danger); }
+
+/* ── Overview stats ────────────────────────────────────── */
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+.stat-card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.25rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.stat-label {
+  font-family: var(--display);
+  font-size: 11px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--text3);
+  font-weight: 600;
+}
+.stat-value {
+  font-family: var(--mono);
+  font-size: 32px;
+  color: var(--accent);
+  line-height: 1;
+  text-shadow: 0 0 20px rgba(61,255,160,0.25);
+}
+.stat-sub {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text3);
+}
+
+/* ── Responsive ────────────────────────────────────────── */
+@media (max-width: 768px) {
+  header { padding: 0 1rem; }
+  main { padding: 1rem; }
+  .stat-row { grid-template-columns: 1fr 1fr; }
+  .device-grid { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header>
+  <div class="header-brand">
+    <div class="logo-mark">⚡</div>
+    <div>
+      <h1>TASMOTA<span style="color:var(--accent)">·</span>CTL</h1>
+      <div class="subtitle">Power Coordinator v1.0</div>
+    </div>
+  </div>
+  <nav>
+    <button class="nav-tab active" data-page="overview" onclick="showPage('overview')">⬡ Overview</button>
+    <button class="nav-tab" data-page="devices" onclick="showPage('devices')">⬡ Devices</button>
+    <button class="nav-tab" data-page="log" onclick="showPage('log')">⬡ Event Log</button>
+  </nav>
+  <div class="header-time">
+    <div class="clock" id="clock">--:--:--</div>
+    <div class="clock-date" id="clock-date">--- -- ----</div>
+  </div>
+</header>
+
+<!-- Status bar -->
+<div class="status-bar">
+  <div class="status-pill">
+    <div class="status-dot ok" id="api-dot"></div>
+    <span id="api-status">COORDINATOR ONLINE</span>
+  </div>
+  <div class="status-pill">
+    <div class="status-dot" id="poll-dot"></div>
+    <span id="poll-status">LAST POLL: —</span>
+  </div>
+  <div class="status-pill">
+    <span id="enforce-status">ENFORCEMENT: 30s INTERVAL</span>
+  </div>
+</div>
+
+<!-- Alert area -->
+<div id="alert-area" style="padding: 0 2rem;"></div>
+
+<!-- ── OVERVIEW PAGE ──────────────────────────────────── -->
+<main>
+<div id="page-overview" class="page active">
+  <div class="stat-row" id="stats-row">
+    <div class="stat-card">
+      <div class="stat-label">Total Devices</div>
+      <div class="stat-value" id="stat-total">—</div>
+      <div class="stat-sub">registered</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Online</div>
+      <div class="stat-value" id="stat-online" style="color:var(--on-col)">—</div>
+      <div class="stat-sub">reachable now</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Active Schedules</div>
+      <div class="stat-value" id="stat-scheds">—</div>
+      <div class="stat-sub">enabled</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Offline</div>
+      <div class="stat-value" id="stat-offline" style="color:var(--off-col)">—</div>
+      <div class="stat-sub">unreachable</div>
+    </div>
+  </div>
+
+  <div class="section-header">
+    <div class="section-title">Device <span class="accent">Status</span></div>
+    <div class="section-count" id="overview-count"></div>
+    <div class="section-actions">
+      <button class="btn btn-primary btn-sm" onclick="refreshStatus()">↻ Refresh</button>
+    </div>
+  </div>
+
+  <div class="device-grid" id="overview-grid">
+    <div class="empty-state"><div class="big">⚡</div>No devices yet.<br>Add one in the Devices tab.</div>
+  </div>
+</div>
+
+<!-- ── DEVICES PAGE ───────────────────────────────────── -->
+<div id="page-devices" class="page">
+  <div class="section-header">
+    <div class="section-title">Device <span class="accent">Management</span></div>
+    <div class="section-actions">
+      <button class="btn btn-primary" onclick="openAddDevice()">+ Add Device</button>
+    </div>
+  </div>
+  <div id="devices-list"></div>
+</div>
+
+<!-- ── LOG PAGE ───────────────────────────────────────── -->
+<div id="page-log" class="page">
+  <div class="section-header">
+    <div class="section-title">Event <span class="accent">Log</span></div>
+    <div class="section-actions">
+      <button class="btn btn-sm" onclick="loadLog()">↻ Refresh</button>
+    </div>
+  </div>
+  <div class="card" style="padding:0; overflow:hidden;">
+    <table class="log-table">
+      <thead>
+        <tr>
+          <th>Timestamp</th>
+          <th>Device IP</th>
+          <th>Action</th>
+          <th>Result</th>
+          <th>Detail</th>
+        </tr>
+      </thead>
+      <tbody id="log-body">
+        <tr><td colspan="5" style="text-align:center; color:var(--text3); padding:3rem;">Loading…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+</main>
+
+<!-- ── MODALS ────────────────────────────────────────── -->
+
+<!-- Add Device Modal -->
+<div class="modal-overlay" id="modal-add-device">
+  <div class="modal">
+    <div class="modal-title">+ Add <span class="accent">Device</span></div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Device Name</label>
+        <input type="text" id="add-name" placeholder="e.g. Water Pump">
+      </div>
+      <div class="form-group">
+        <label>IP Address</label>
+        <input type="text" id="add-ip" placeholder="192.168.1.x">
+      </div>
+      <div class="form-group">
+        <label>HTTP Port</label>
+        <input type="number" id="add-port" value="80" min="1" max="65535">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('modal-add-device')">Cancel</button>
+      <button class="btn btn-primary" onclick="submitAddDevice()">Add Device</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add Schedule Modal -->
+<div class="modal-overlay" id="modal-add-schedule">
+  <div class="modal">
+    <div class="modal-title">+ Add <span class="accent">Schedule</span></div>
+    <input type="hidden" id="sched-device-id">
+    <div class="form-grid">
+      <div class="form-group span2">
+        <label>Schedule Label</label>
+        <input type="text" id="sched-label" placeholder="e.g. Morning Run">
+      </div>
+      <div class="form-group">
+        <label>Start Time</label>
+        <input type="time" id="sched-start">
+      </div>
+      <div class="form-group">
+        <label>End Time</label>
+        <input type="time" id="sched-end">
+      </div>
+      <div class="form-group">
+        <label>Target State</label>
+        <select id="sched-target">
+          <option value="ON">ON — device should be ON in window</option>
+          <option value="OFF">OFF — device should be OFF in window</option>
+        </select>
+      </div>
+      <div class="form-group" style="justify-content:flex-end; padding-top:1.5rem;">
+        <div style="display:flex; align-items:center; gap:0.75rem;">
+          <label style="text-transform:none; letter-spacing:0; font-size:13px; color:var(--text2)">Enabled</label>
+          <label class="toggle"><input type="checkbox" id="sched-enabled" checked><span class="toggle-slider"></span></label>
+        </div>
+      </div>
+    </div>
+    <div style="font-family:var(--mono); font-size:11px; color:var(--text3); margin-top:1rem; padding:0.75rem; background:var(--bg3); border-radius:var(--radius);">
+      ℹ Overnight windows are supported — e.g. 22:00→06:00 will keep the device in the target state from 10 PM to 6 AM.
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('modal-add-schedule')">Cancel</button>
+      <button class="btn btn-primary" onclick="submitAddSchedule()">Save Schedule</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── State ─────────────────────────────────────────────
+const state = {
+  devices: [],
+  schedules: [],
+  liveStatus: {},
+};
+
+// ── Utilities ─────────────────────────────────────────
+const $ = id => document.getElementById(id);
+
+function showAlert(msg, type = 'success', duration = 3000) {
+  const area = $('alert-area');
+  const el = document.createElement('div');
+  el.className = `alert alert-${type}`;
+  el.textContent = msg;
+  area.appendChild(el);
+  if (duration) setTimeout(() => el.remove(), duration);
+}
+
+async function api(path, options = {}) {
+  const res = await fetch(path, {
+    headers: { 'Content-Type': 'application/json' },
+    ...options,
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: res.statusText }));
+    throw new Error(err.error || res.statusText);
+  }
+  return res.json();
+}
+
+// ── Clock ─────────────────────────────────────────────
+function updateClock() {
+  const now = new Date();
+  $('clock').textContent = now.toLocaleTimeString('en-GB');
+  $('clock-date').textContent = now.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase();
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ── Navigation ────────────────────────────────────────
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  $(`page-${name}`).classList.add('active');
+  document.querySelector(`[data-page="${name}"]`).classList.add('active');
+  if (name === 'log') loadLog();
+  if (name === 'devices') renderDevicesPage();
+  if (name === 'overview') refreshStatus();
+}
+
+function openModal(id)  { $(id).classList.add('open'); }
+function closeModal(id) { $(id).classList.remove('open'); }
+
+// ── Data loading ──────────────────────────────────────
+async function loadAll() {
+  try {
+    [state.devices, state.schedules] = await Promise.all([
+      api('/api/devices'),
+      api('/api/schedules'),
+    ]);
+    updateStats();
+    renderDevicesPage();
+  } catch(e) {
+    $('api-dot').className = 'status-dot err';
+    $('api-status').textContent = 'API ERROR: ' + e.message;
+  }
+}
+
+async function refreshStatus() {
+  $('poll-dot').className = 'status-dot warn';
+  $('poll-status').textContent = 'POLLING…';
+  try {
+    const statuses = await api('/api/status');
+    statuses.forEach(d => { state.liveStatus[d.ip] = d.live_state; });
+
+    const now = new Date().toLocaleTimeString('en-GB');
+    $('poll-dot').className = 'status-dot ok';
+    $('poll-status').textContent = `LAST POLL: ${now}`;
+    updateStats(statuses);
+    renderOverview(statuses);
+  } catch(e) {
+    $('poll-dot').className = 'status-dot err';
+    $('poll-status').textContent = 'POLL FAILED';
+  }
+}
+
+function updateStats(statuses = null) {
+  const total = state.devices.length;
+  const schedEnabled = state.schedules.filter(s => s.enabled).length;
+  $('stat-total').textContent = total;
+  $('stat-scheds').textContent = schedEnabled;
+  if (statuses) {
+    const online = statuses.filter(d => d.live_state !== null).length;
+    $('stat-online').textContent = online;
+    $('stat-offline').textContent = total - online;
+  }
+}
+
+// ── Overview rendering ────────────────────────────────
+function windowProgress(start, end) {
+  const toMins = t => { const [h,m] = t.split(':').map(Number); return h*60+m; };
+  const now = new Date();
+  const nowMins = now.getHours()*60 + now.getMinutes();
+  const s = toMins(start), e = toMins(end);
+  const dayMins = 24*60;
+  if (s < e) {
+    if (nowMins < s) return 0;
+    if (nowMins >= e) return 100;
+    return Math.round((nowMins - s) / (e - s) * 100);
+  } else {
+    // Overnight
+    const total = (dayMins - s) + e;
+    if (nowMins >= s) return Math.round((nowMins - s) / total * 100);
+    if (nowMins < e)  return Math.round((dayMins - s + nowMins) / total * 100);
+    return 0;
+  }
+}
+
+function renderOverview(statuses) {
+  const grid = $('overview-grid');
+  if (!statuses || statuses.length === 0) {
+    grid.innerHTML = `<div class="empty-state"><div class="big">⚡</div>No devices yet.<br>Add one in the Devices tab.</div>`;
+    $('overview-count').textContent = '';
+    return;
+  }
+  $('overview-count').textContent = `${statuses.length} device${statuses.length !== 1 ? 's' : ''}`;
+  grid.innerHTML = statuses.map(dev => {
+    const liveState = dev.live_state;
+    const stateClass = liveState === 'ON' ? 'state-on' : liveState === 'OFF' ? 'state-off' : 'state-unknown';
+    const badgeClass = liveState === 'ON' ? 'badge-on' : liveState === 'OFF' ? 'badge-off' : 'badge-unknown';
+    const scheds = state.schedules.filter(s => s.device_id === dev.id);
+    const activeScheds = scheds.filter(s => s.enabled);
+
+    const schedHTML = scheds.length === 0
+      ? `<div style="font-family:var(--mono);font-size:11px;color:var(--text3);padding:0.5rem 0;">No schedules configured</div>`
+      : scheds.map(s => {
+          const prog = s.enabled ? windowProgress(s.start_time, s.end_time) : 0;
+          return `
+            <div class="schedule-row ${s.enabled ? '' : 'disabled'}">
+              <span class="sched-time">${s.start_time}</span>
+              <span class="sched-arrow">→</span>
+              <span class="sched-time">${s.end_time}</span>
+              <span class="sched-target ${s.target_state === 'ON' ? 'target-on' : 'target-off'}">${s.target_state}</span>
+              <span class="sched-label">${s.label || '—'}</span>
+              <span class="sched-window">${s.enabled ? prog + '%' : 'OFF'}</span>
+            </div>`;
+        }).join('');
+
+    return `
+      <div class="device-card ${stateClass}">
+        <div class="device-head">
+          <span class="device-state-badge ${badgeClass}">${liveState || '???'}</span>
+          <span class="device-name">${dev.name || 'Unnamed'}</span>
+          <span class="device-ip">${dev.ip}:${dev.port}</span>
+        </div>
+        <div class="device-body">
+          ${schedHTML}
+        </div>
+        <div class="device-footer" style="font-family:var(--mono);font-size:11px;color:var(--text3);">
+          ${activeScheds.length} active schedule${activeScheds.length !== 1 ? 's' : ''}
+        </div>
+      </div>`;
+  }).join('');
+}
+
+// ── Devices page ──────────────────────────────────────
+function renderDevicesPage() {
+  const container = $('devices-list');
+  if (state.devices.length === 0) {
+    container.innerHTML = `<div class="empty-state"><div class="big">⚡</div>No devices yet. Click "Add Device" to get started.</div>`;
+    return;
+  }
+  container.innerHTML = state.devices.map(dev => {
+    const scheds = state.schedules.filter(s => s.device_id === dev.id);
+    const liveState = state.liveStatus[dev.ip] || null;
+    const badgeClass = liveState === 'ON' ? 'badge-on' : liveState === 'OFF' ? 'badge-off' : 'badge-unknown';
+
+    const schedRows = scheds.length === 0
+      ? `<div style="font-family:var(--mono);font-size:11px;color:var(--text3);padding:0.75rem 0;">No schedules — add one below.</div>`
+      : scheds.map(s => `
+          <div class="schedule-row ${s.enabled ? '' : 'disabled'}" id="sched-row-${s.id}">
+            <label class="toggle" title="Enable/Disable">
+              <input type="checkbox" ${s.enabled ? 'checked' : ''} onchange="toggleSchedule(${s.id}, this.checked)">
+              <span class="toggle-slider"></span>
+            </label>
+            <span class="sched-time">${s.start_time}</span>
+            <span class="sched-arrow">→</span>
+            <span class="sched-time">${s.end_time}</span>
+            <span class="sched-target ${s.target_state === 'ON' ? 'target-on' : 'target-off'}">${s.target_state}</span>
+            <span class="sched-label">${s.label || '—'}</span>
+            <button class="btn-icon btn-danger" onclick="deleteSchedule(${s.id})" title="Delete schedule">✕</button>
+          </div>`).join('');
+
+    return `
+      <div class="card" id="dev-card-${dev.id}">
+        <div class="card-header">
+          <span class="device-state-badge ${badgeClass}">${liveState || '?'}</span>
+          <div>
+            <div style="font-family:var(--display);font-size:17px;font-weight:700;letter-spacing:1px;">${dev.name || 'Unnamed Device'}</div>
+            <div style="font-family:var(--mono);font-size:11px;color:var(--text3);">${dev.ip} : ${dev.port}</div>
+          </div>
+          <div style="margin-left:auto;display:flex;gap:0.5rem;">
+            <button class="btn btn-sm" onclick="pingDevice('${dev.ip}', ${dev.port}, ${dev.id})">↻ Ping</button>
+            <button class="btn btn-sm" onclick="openAddSchedule(${dev.id})">+ Schedule</button>
+            <button class="btn btn-sm btn-danger" onclick="deleteDevice(${dev.id})">Delete</button>
+          </div>
+        </div>
+        <div style="padding:0 0.25rem;">
+          <div style="font-family:var(--display);font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--text3);font-weight:600;margin-bottom:0.5rem;">Schedules</div>
+          <div class="schedule-list">${schedRows}</div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+// ── Add Device ────────────────────────────────────────
+function openAddDevice() {
+  $('add-name').value = '';
+  $('add-ip').value = '';
+  $('add-port').value = '80';
+  openModal('modal-add-device');
+  setTimeout(() => $('add-name').focus(), 100);
+}
+
+async function submitAddDevice() {
+  const name = $('add-name').value.trim();
+  const ip   = $('add-ip').value.trim();
+  const port = parseInt($('add-port').value) || 80;
+  if (!ip) { showAlert('IP address is required', 'error'); return; }
+  try {
+    await api('/api/devices', {
+      method: 'POST',
+      body: JSON.stringify({ name, ip, port }),
+    });
+    closeModal('modal-add-device');
+    showAlert(`Device ${ip} added`);
+    await loadAll();
+    renderDevicesPage();
+  } catch(e) {
+    showAlert(e.message, 'error');
+  }
+}
+
+async function deleteDevice(id) {
+  if (!confirm('Delete this device and all its schedules?')) return;
+  try {
+    await api(`/api/devices/${id}`, { method: 'DELETE' });
+    showAlert('Device deleted');
+    await loadAll();
+  } catch(e) { showAlert(e.message, 'error'); }
+}
+
+async function pingDevice(ip, port, id) {
+  const badge = document.querySelector(`#dev-card-${id} .device-state-badge`);
+  if (badge) badge.textContent = '…';
+  try {
+    const statuses = await api('/api/status');
+    const found = statuses.find(d => d.ip === ip);
+    if (found) {
+      state.liveStatus[ip] = found.live_state;
+      renderDevicesPage();
+      showAlert(`${ip}: ${found.live_state || 'UNREACHABLE'}`);
+    }
+  } catch(e) { showAlert(e.message, 'error'); }
+}
+
+// ── Add Schedule ──────────────────────────────────────
+function openAddSchedule(deviceId) {
+  $('sched-device-id').value = deviceId;
+  $('sched-label').value = '';
+  $('sched-start').value = '06:00';
+  $('sched-end').value = '22:00';
+  $('sched-target').value = 'ON';
+  $('sched-enabled').checked = true;
+  openModal('modal-add-schedule');
+}
+
+async function submitAddSchedule() {
+  const deviceId = $('sched-device-id').value;
+  const label    = $('sched-label').value.trim();
+  const start    = $('sched-start').value;
+  const end      = $('sched-end').value;
+  const target   = $('sched-target').value;
+  const enabled  = $('sched-enabled').checked ? 1 : 0;
+  if (!start || !end) { showAlert('Start and end times required', 'error'); return; }
+  try {
+    await api(`/api/devices/${deviceId}/schedules`, {
+      method: 'POST',
+      body: JSON.stringify({ label, start_time: start, end_time: end, target_state: target, enabled }),
+    });
+    closeModal('modal-add-schedule');
+    showAlert('Schedule saved');
+    await loadAll();
+    renderDevicesPage();
+  } catch(e) { showAlert(e.message, 'error'); }
+}
+
+async function toggleSchedule(schedId, enabled) {
+  try {
+    await api(`/api/schedules/${schedId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ enabled: enabled ? 1 : 0 }),
+    });
+    const s = state.schedules.find(s => s.id === schedId);
+    if (s) s.enabled = enabled ? 1 : 0;
+    const row = $(`sched-row-${schedId}`);
+    if (row) row.classList.toggle('disabled', !enabled);
+  } catch(e) { showAlert(e.message, 'error'); }
+}
+
+async function deleteSchedule(schedId) {
+  try {
+    await api(`/api/schedules/${schedId}`, { method: 'DELETE' });
+    state.schedules = state.schedules.filter(s => s.id !== schedId);
+    renderDevicesPage();
+    showAlert('Schedule removed');
+  } catch(e) { showAlert(e.message, 'error'); }
+}
+
+// ── Event Log ─────────────────────────────────────────
+async function loadLog() {
+  try {
+    const rows = await api('/api/log?limit=200');
+    const tbody = $('log-body');
+    if (!rows.length) {
+      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--text3);padding:2rem;">No events logged yet.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = rows.map(r => {
+      const resultClass = r.result === 'OK' ? 'log-result-ok' : r.result === 'UNREACHABLE' ? 'log-result-warn' : 'log-result-fail';
+      return `
+        <tr>
+          <td>${r.ts}</td>
+          <td>${r.device_ip}</td>
+          <td>${r.action}</td>
+          <td class="${resultClass}">${r.result}</td>
+          <td style="color:var(--text3)">${r.detail || ''}</td>
+        </tr>`;
+    }).join('');
+  } catch(e) { showAlert(e.message, 'error'); }
+}
+
+// ── Close modal on overlay click ──────────────────────
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', e => {
+    if (e.target === overlay) overlay.classList.remove('open');
+  });
+});
+
+// ── Init ──────────────────────────────────────────────
+(async () => {
+  await loadAll();
+  await refreshStatus();
+  // Auto-refresh overview every 30s
+  setInterval(async () => {
+    await loadAll();
+    if ($('page-overview').classList.contains('active')) {
+      await refreshStatus();
+    }
+  }, 30000);
+})();
+</script>
+</body>
+</html>
