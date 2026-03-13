@@ -6,8 +6,8 @@ Wants=network-online.target
 [Service]
 Type=simple
 User=pi
-WorkingDirectory=/home/pi/tasmota-coordinator
-ExecStart=/home/pi/tasmota-coordinator/venv/bin/python coordinator.py
+WorkingDirectory=/home/pi/.tasmoctl
+ExecStart=/home/pi/.tasmoctl/.venv/bin/python coordinator.py
 Restart=always
 RestartSec=5
 StandardOutput=journal

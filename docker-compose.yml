@@ -1,8 +1,8 @@
 services:
-  tasmota-coordinator:
+  tasmoctl:
     build: .
-    image: tasmota-coordinator:latest
-    container_name: tasmota-coordinator
+    image: tasmoctl:latest
+    container_name: tasmoctl
     restart: unless-stopped
 
     ports:

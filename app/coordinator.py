@@ -5,13 +5,14 @@ Runs entirely offline — no internet, no Home Assistant needed.
 """
 
 import asyncio
-import aiohttp
-import sqlite3
-import logging
 import json
+import logging
+import sqlite3
+from contextlib import asynccontextmanager
 from datetime import datetime, time
 from pathlib import Path
-from contextlib import asynccontextmanager
+
+import aiohttp
 
 # ── Logging ──────────────────────────────────────────────────────────────────
 logging.basicConfig(
@@ -19,7 +20,7 @@ logging.basicConfig(
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
     datefmt="%Y-%m-%d %H:%M:%S",
 )
-log = logging.getLogger("coordinator")
+log = logging.getLogger("tasmoctl")
 
 DB_PATH = Path(__file__).parent / "schedules.db"
 
@@ -417,7 +418,7 @@ async def main():
     await site.start()
 
     log.info("=" * 60)
-    log.info("  Tasmota Coordinator running at http://0.0.0.0:8080")
+    log.info("  tasmoctl running at http://0.0.0.0:8080")
     log.info("=" * 60)
 
     await asyncio.Event().wait()  # run forever

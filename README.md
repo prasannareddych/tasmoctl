@@ -1,14 +1,15 @@
 # Tasmota Coordinator
 
 A resilient, state-aware power scheduler for Tasmota devices on unreliable mains power.
-Runs fully offline on a Raspberry Pi — no internet, no Home Assistant required.
+Runs fully offline on any device especially a Raspberry Pi or an android device with Termux. 
+No internet, no Home Assistant required.
 
 ## The Problem It Solves
 
 Standard Tasmota timers fire once at a set time. If mains power is out at that moment,
 the device reboots and misses the event entirely.
 
-This coordinator takes a different approach: **continuous state enforcement**. Every 30 
+This tasmoctl coordinator takes a different approach: **continuous state enforcement**. Every 30 
 seconds it asks "what state *should* this device be in right now?" and corrects any 
 mismatch. A device that reboots mid-schedule will be corrected within 30 seconds.
 
@@ -48,29 +49,29 @@ mismatch. A device that reboots mid-schedule will be corrected within 30 seconds
 
 ## Quick Start
 
-### 1. Copy files to your Pi
+### 1. Copy files to your device
 ```bash
-scp -r tasmota-coordinator/ pi@<pi-ip>:~/
+cd ~
+git clone https://github.com/prasannareddych/tasmoctl.git
 ```
 
 ### 2. Run the installer
 ```bash
-ssh pi@<pi-ip>
-cd ~/tasmota-coordinator
+cd ~/tasmoctl
 bash install.sh
 ```
 
 ### 3. Open the dashboard
-Navigate to `http://<pi-ip>:8080` from any browser on your local network.
+Navigate to `http://<host-ip>:8080` from any browser on your local network.
 
 ---
 
 ## Manual Start (no systemd)
 ```bash
-cd ~/tasmota-coordinator
-python3 -m venv venv
-venv/bin/pip install -r requirements.txt
-venv/bin/python coordinator.py
+cd ~/tasmoctl
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python coordinator.py
 ```
 
 ---
@@ -159,8 +160,8 @@ TASMOTA_TIMEOUT = aiohttp.ClientTimeout(total=5)  # per-device timeout
 - Check the Event Log tab for enforcement attempts
 - Verify start/end times are in HH:MM format
 
-**Coordinator not starting after Pi reboot**
+**tasmoctl not starting after reboot**
 ```bash
-sudo systemctl status tasmota-coordinator
-journalctl -u tasmota-coordinator -n 50
+sudo systemctl status tasmoctl
+journalctl -u tasmoctl -n 50
 ```

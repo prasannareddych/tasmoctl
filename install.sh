@@ -1,29 +1,27 @@
 #!/bin/bash
-# Tasmota Coordinator — Pi Setup Script
-# Run as the 'pi' user: bash install.sh
+# Tasmota Control - Setup Script
+# Run `bash install.sh`
 
 set -e
-INSTALL_DIR="$HOME/tasmota-coordinator"
-SERVICE_NAME="tasmota-coordinator"
+INSTALL_DIR="$HOME/.tasmoctl"
+SERVICE_NAME="tasmoctl"
 
 echo ""
 echo "══════════════════════════════════════════"
-echo "  Tasmota Coordinator — Install"
-echo "══════════════════════════════════════════"
-echo ""
-
+echo "  Tasmota ControRun `echo ""
+`
 # 1. Create venv
 echo "[1/4] Creating Python virtual environment..."
-python3 -m venv "$INSTALL_DIR/venv"
-"$INSTALL_DIR/venv/bin/pip" install --quiet --upgrade pip
-"$INSTALL_DIR/venv/bin/pip" install --quiet -r "$INSTALL_DIR/requirements.txt"
+python3 -m venv "$INSTALL_DIR/.venv"
+"$INSTALL_DIR/.venv/bin/pip" install --quiet --upgrade pip
+"$INSTALL_DIR/.venv/bin/pip" install --quiet -r "$INSTALL_DIR/requirements.txt"
 echo "      ✓ Dependencies installed"
 
 # 2. Init DB (dry run)
 echo "[2/4] Initialising database..."
-"$INSTALL_DIR/venv/bin/python" -c "
+"$INSTALL_DIR/.venv/bin/python" -c "
 import sys; sys.path.insert(0, '$INSTALL_DIR')
-from coordinator import init_db; init_db()
+from app.coordinator import init_db; init_db()
 "
 echo "      ✓ Database ready"
 
@@ -44,9 +42,7 @@ sudo systemctl status "$SERVICE_NAME" --no-pager
 PI_IP=$(hostname -I | awk '{print $1}')
 echo ""
 echo "══════════════════════════════════════════"
-echo "  ✓  Tasmota Coordinator is running!"
-echo ""
-echo "  Dashboard → http://${PI_IP}:8080"
+echo "  ✓  Tasmota Control Run ` Dashboard → http`://${PI_IP}:8080"
 echo "  Logs      → journalctl -u $SERVICE_NAME -f"
 echo "══════════════════════════════════════════"
 echo ""
