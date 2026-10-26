@@ -2,10 +2,13 @@ __pycache__/
 *.pyc
 *.pyo
 *.db
+data/
 venv/
 .venv/
+frontend/node_modules/
+frontend/dist/
 *.service
 install.sh
-README.md
 .git/
 .gitignore
+.pytest_cache/

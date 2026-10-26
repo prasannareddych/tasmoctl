@@ -7,6 +7,7 @@ Runs entirely offline — no internet, no Home Assistant needed.
 import asyncio
 import json
 import logging
+import os
 import sqlite3
 from contextlib import asynccontextmanager
 from datetime import datetime, time
@@ -22,7 +23,7 @@ logging.basicConfig(
 )
 log = logging.getLogger("tasmoctl")
 
-DB_PATH = Path(__file__).parent / "schedules.db"
+DB_PATH = os.environ.get("DB_PATH","/data/schedules.db")
 
 # ── Database ─────────────────────────────────────────────────────────────────
 
@@ -277,6 +278,41 @@ async def update_device(req):
     row = db.execute("SELECT * FROM devices WHERE id=?", (dev_id,)).fetchone()
     db.close()
     return web.json_response(row_to_dict(row))
+
+@routes.post("/api/devices/{id}/toggle")
+async def toggle_device(req):
+    dev_id = int(req.match_info["id"])
+
+    db = get_db()
+    device = db.execute("SELECT * FROM devices WHERE id=?", (dev_id,)).fetchone()
+    db.close()
+
+    if not device:
+        return web.json_response({"error": "device not found"}, status=404)
+
+    ip, port = device["ip"], device["port"]
+
+    async with aiohttp.ClientSession() as session:
+        result = await tasmota_command(session, ip, port, "Power%202")
+
+        if not result["ok"]:
+            log_event(ip, "TOGGLE", "FAILED", result.get("error", ""))
+            return web.json_response({
+                "status": "FAILED",
+                "error": result.get("error")
+            }, status=500)
+
+        # Extract clean state
+        state = result["data"].get("POWER", "").upper()
+
+    log_event(ip, f"TOGGLE→{state}", "OK")
+
+    return web.json_response({
+        "status": "OK",
+        "device_id": dev_id,
+        "ip": ip,
+        "state": state
+    })
 
 
 # --- Schedules ---

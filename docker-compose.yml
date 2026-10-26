@@ -1,38 +1,32 @@
 services:
   tasmoctl:
-    build: .
-    image: tasmoctl:latest
+    image: prasannareddych/tasmoctl:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
     container_name: tasmoctl
     restart: unless-stopped
 
+    # Host port mapping (change 8080 to any free host port if needed)
     ports:
-      - "8080:8080"
+      - "${PORT:-8080}:8080"
 
     volumes:
-      # Persist the SQLite database across container restarts/updates
+      # Persist SQLite database across container upgrades
       - tasmota-data:/data
 
     environment:
-      # ── Core settings ───────────────────────────────────────────────────────
-      DB_PATH: /data/schedules.db
+      DB_PATH: "/data/schedules.db"
       LISTEN_HOST: "0.0.0.0"
       LISTEN_PORT: "8080"
-
-      # How often (seconds) to check and enforce device states
       POLL_INTERVAL: "30"
+      LOG_LEVEL: "${LOG_LEVEL:-INFO}"
+      TZ: "${TZ:-Asia/Kolkata}"
 
-      # Logging verbosity: DEBUG | INFO | WARNING | ERROR
-      LOG_LEVEL: INFO
-
-      # Timezone — important for schedule windows to match local time
-      TZ: Asia/Kolkata   # ← change to your timezone
-
-    # Allow the coordinator to reach devices on the local LAN.
-    # Use "host" mode if devices are on a VLAN unreachable via bridge NAT,
-    # or leave as bridge (default) if everything is on the same subnet.
-    network_mode: host   # comment out and uncomment below for bridge mode
-    # networks:
-    #   - coordinator-net
+    # Use network_mode: host if Tasmota devices are on a local subnet unreachable via Docker bridge NAT
+    # network_mode: host
+    networks:
+      - coordinator-net
 
     logging:
       driver: json-file
@@ -42,9 +36,10 @@ services:
 
 volumes:
   tasmota-data:
+    name: tasmoctl-data
     driver: local
 
-# Uncomment if using bridge networking instead of host mode:
-# networks:
-#   coordinator-net:
-#     driver: bridge
+networks:
+  coordinator-net:
+    name: tasmoctl-net
+    driver: bridge

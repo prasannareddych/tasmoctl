@@ -1,48 +1,46 @@
-#!/bin/bash
-# Tasmota Control - Setup Script
-# Run `bash install.sh`
+#!/usr/bin/env bash
+# ==============================================================================
+# tasmoctl installer for Raspberry Pi / Debian / Ubuntu / Termux
+# ==============================================================================
+set -euo pipefail
 
-set -e
 INSTALL_DIR="$HOME/.tasmoctl"
 SERVICE_NAME="tasmoctl"
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-echo ""
-echo "══════════════════════════════════════════"
-echo "  Tasmota ControRun `echo ""
-`
-# 1. Create venv
-echo "[1/4] Creating Python virtual environment..."
+echo "================================================="
+echo "  Installing tasmoctl (Tasmota Power Coordinator)"
+echo "================================================="
+
+# 1. Prepare installation folder
+mkdir -p "$INSTALL_DIR"
+cp -r "$REPO_DIR/app" "$INSTALL_DIR/"
+cp -r "$REPO_DIR/static" "$INSTALL_DIR/"
+cp "$REPO_DIR/requirements.txt" "$INSTALL_DIR/"
+cp "$REPO_DIR/pyproject.toml" "$INSTALL_DIR/"
+
+# 2. Virtual Environment
+echo "[1/3] Creating virtual environment..."
 python3 -m venv "$INSTALL_DIR/.venv"
 "$INSTALL_DIR/.venv/bin/pip" install --quiet --upgrade pip
 "$INSTALL_DIR/.venv/bin/pip" install --quiet -r "$INSTALL_DIR/requirements.txt"
+"$INSTALL_DIR/.venv/bin/pip" install --quiet --no-deps -e "$INSTALL_DIR"
 echo "      ✓ Dependencies installed"
 
-# 2. Init DB (dry run)
-echo "[2/4] Initialising database..."
-"$INSTALL_DIR/.venv/bin/python" -c "
-import sys; sys.path.insert(0, '$INSTALL_DIR')
-from app.coordinator import init_db; init_db()
-"
-echo "      ✓ Database ready"
+# 3. Systemd service (skip if systemd is not present, e.g., Termux or containers)
+if command -v systemctl >/dev/null 2>&1 && [ -d "/etc/systemd/system" ]; then
+    echo "[2/3] Configuring systemd service..."
+    sudo cp "$REPO_DIR/$SERVICE_NAME.service" "/etc/systemd/system/$SERVICE_NAME.service"
+    sudo sed -i "s|/home/pi|$HOME|g" "/etc/systemd/system/$SERVICE_NAME.service"
+    sudo sed -i "s|User=pi|User=$USER|g" "/etc/systemd/system/$SERVICE_NAME.service"
+    sudo systemctl daemon-reload
+    sudo systemctl enable "$SERVICE_NAME"
+    sudo systemctl restart "$SERVICE_NAME"
+    echo "      ✓ Service started: sudo systemctl status $SERVICE_NAME"
+else
+    echo "[2/3] Skipping systemd (not available in this environment)"
+fi
 
-# 3. Install systemd service
-echo "[3/4] Installing systemd service..."
-sudo cp "$INSTALL_DIR/$SERVICE_NAME.service" "/etc/systemd/system/$SERVICE_NAME.service"
-sudo sed -i "s|/home/pi|$HOME|g" "/etc/systemd/system/$SERVICE_NAME.service"
-sudo systemctl daemon-reload
-sudo systemctl enable "$SERVICE_NAME"
-echo "      ✓ Service installed and enabled"
-
-# 4. Start
-echo "[4/4] Starting coordinator..."
-sudo systemctl start "$SERVICE_NAME"
-sleep 2
-sudo systemctl status "$SERVICE_NAME" --no-pager
-
-PI_IP=$(hostname -I | awk '{print $1}')
-echo ""
-echo "══════════════════════════════════════════"
-echo "  ✓  Tasmota Control Run ` Dashboard → http`://${PI_IP}:8080"
-echo "  Logs      → journalctl -u $SERVICE_NAME -f"
-echo "══════════════════════════════════════════"
-echo ""
+echo "[3/3] Installation complete!"
+echo "      tasmoctl is running at http://localhost:8080"
+echo "      Interactive API docs: http://localhost:8080/docs"

@@ -1,5 +1,5 @@
 [Unit]
-Description=Tasmota Power Coordinator
+Description=Tasmota Power Coordinator (tasmoctl)
 After=network-online.target
 Wants=network-online.target
 
@@ -7,11 +7,13 @@ Wants=network-online.target
 Type=simple
 User=pi
 WorkingDirectory=/home/pi/.tasmoctl
-ExecStart=/home/pi/.tasmoctl/.venv/bin/python coordinator.py
+ExecStart=/home/pi/.tasmoctl/.venv/bin/python -m app.main
 Restart=always
 RestartSec=5
 StandardOutput=journal
 StandardError=journal
+Environment="PYTHONUNBUFFERED=1"
+Environment="DB_PATH=/home/pi/.tasmoctl/schedules.db"
 
 [Install]
 WantedBy=multi-user.target
